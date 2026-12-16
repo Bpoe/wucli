@@ -10,8 +10,8 @@ Usage:
   wucli [command] [options]
 
 Options:
-  --version       Show version information
   -?, -h, --help  Show help and usage information
+  --version       Show version information
 
 Commands:
   install         Install all available updates on this machine.
@@ -32,3 +32,26 @@ Options:
   -r, --reboot               Reboot the machine if any updates require a reboot.
   -?, -h, --help             Show help and usage information
   ```
+
+## Build and publish
+
+The project targets .NET 10 LTS on Windows x64. To publish, use a Visual Studio Developer Command Prompt with the .NET 10 SDK (or a newer SDK that supports targeting .NET 10). The Windows Update COM reference requires Visual Studio's MSBuild.
+
+From the repository root:
+
+```cmd
+MSBuild.exe src\wucli\wucli.csproj /restore /t:Publish /p:Configuration=Release
+```
+
+The self-contained `wucli.exe` is written to `src\wucli\bin\Release\net10.0-windows\win-x64\publish`.
+
+## Create a release
+
+Tag a commit that includes the release workflow and push the tag to GitHub. Use `vMAJOR.MINOR.PATCH`, for example:
+
+```shell
+git tag v0.0.1
+git push origin v0.0.1
+```
+
+GitHub Actions uses the tag without the `v` prefix as the executable version (`wucli.exe --version` prints `0.0.1`). It creates a GitHub Release with generated notes and attaches the self-contained Windows x64 executable.

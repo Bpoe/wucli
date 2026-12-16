@@ -1,6 +1,4 @@
-﻿using System;
-
-namespace wucli;
+﻿namespace wucli;
 
 using System;
 using System.Collections.Generic;

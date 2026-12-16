@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      RELEASE_EXE: 'src\wucli\bin\Release\net10.0-windows\win-x64\publish\wucli.exe'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce # v2
+        with:
+          msbuild-architecture: x64
+
+      - name: Publish the executable
+        run: |
+          if ($env:GITHUB_REF_NAME -cnotmatch '\Av((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))\z') {
+            throw "Release tag '$env:GITHUB_REF_NAME' must use the format vMAJOR.MINOR.PATCH."
+          }
+          
+          $version = $Matches[1]
+          "RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+
+          MSBuild.exe src\wucli\wucli.csproj /restore /t:Publish /p:Configuration=Release "/p:Version=$version" /p:IncludeSourceRevisionInInformationalVersion=false /nologo /v:minimal
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+      - name: Verify the executable
+        run: |
+          $actual = & (Resolve-Path $env:RELEASE_EXE) --version
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+
+          if ($actual -cne $env:RELEASE_VERSION) {
+            throw "Expected executable version '$env:RELEASE_VERSION', got '$actual'."
+          }
+
+      - name: Create the GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" "$env:RELEASE_EXE" --verify-tag --generate-notes --title "$env:GITHUB_REF_NAME"
